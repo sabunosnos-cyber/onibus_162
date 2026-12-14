@@ -2,7 +2,7 @@ name: Monitorar Onibus 0162
 
 on:
   schedule:
-    # 09:00 às 11:00 UTC = 06:00 às 08:00 em Joinville (UTC-3), Segunda a Sexta
+    # 09:00 às 11:00 UTC = 05:30 às 07:30 em Joinville (UTC-3), Segunda a Sexta
     - cron: '*/5 9-11 * * 1-5'
   workflow_dispatch:
 
