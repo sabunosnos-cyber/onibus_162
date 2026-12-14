@@ -16,10 +16,13 @@ jobs:
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
+          cache: 'pip'
 
-      - name: Instalar requests
-        run: pip install curl_cffi
+      - name: Instalar dependências e Chromium
+        run: |
+          pip install requests playwright
+          playwright install chromium
 
       - name: Executar verificação
         env:
