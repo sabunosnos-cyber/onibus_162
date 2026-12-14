@@ -19,7 +19,7 @@ jobs:
           python-version: '3.12'
 
       - name: Instalar requests
-        run: pip install requests
+        run: pip install curl_cffi
 
       - name: Executar verificação
         env:
