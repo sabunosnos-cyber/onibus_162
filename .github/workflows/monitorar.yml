@@ -1,9 +1,13 @@
-name: Monitorar Onibus 0162
+name: Monitorar Onibus 0162 e 4017
 
 on:
   schedule:
-    # 09:00 às 11:00 UTC = 05:30 às 07:30 em Joinville (UTC-3), Segunda a Sexta
+    # 09:00 às 11:55 UTC = 06:00 às 08:55 em Joinville (UTC-3), Segunda a Sexta
     - cron: '*/5 9-11 * * 1-5'
+    # 20:00 às 20:55 UTC = 17:00 às 17:55 em Joinville (UTC-3), Segunda a Sexta
+    - cron: '*/5 20 * * 1-5'
+    # 21:00 UTC = 18:00 em ponto em Joinville (UTC-3), Segunda a Sexta
+    - cron: '0 21 * * 1-5'
   workflow_dispatch:
 
 jobs:
@@ -24,7 +28,4 @@ jobs:
           playwright install chromium
 
       - name: Executar verificação
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python onibus_info.py
