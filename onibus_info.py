@@ -1,14 +1,16 @@
 import os
 import math
-import requests
 from datetime import datetime, timezone, timedelta
+from curl_cffi import requests
 
 # 1. Configurações da API do Ônibus (Linha 0162 - Norte/Pirabeiraba)
+PAGINA_LINHA_URL = "https://onibus.info/linhas/0162"
 API_ONIBUS_URL = "https://onibus.info/api/stoptrips/-0162"
 HEADERS_ONIBUS = {
     "accept": "application/json, text/plain, */*",
+    "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
     "referer": "https://onibus.info/linhas/0162",
-    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    "origin": "https://onibus.info"
 }
 
 # 2. Configurações do Telegram (via GitHub Secrets)
@@ -42,7 +44,11 @@ def verificar_onibus():
     fuso_br = timezone(timedelta(hours=-3))
     agora_br = datetime.now(fuso_br)
 
-    resp = requests.get(API_ONIBUS_URL, headers=HEADERS_ONIBUS, timeout=15)
+    # Cria uma sessão simulando o navegador Chrome para passar pelo anti-bot
+    sessao = requests.Session(impersonate="chrome")
+    sessao.get(PAGINA_LINHA_URL, timeout=15)
+
+    resp = sessao.get(API_ONIBUS_URL, headers=HEADERS_ONIBUS, timeout=15)
     resp.raise_for_status()
 
     dados = resp.json()
@@ -73,7 +79,6 @@ def verificar_onibus():
         print(f"[{hora_str}] Notificação enviada com sucesso.")
     else:
         print(f"[{hora_str}] Nenhum ônibus num raio de 4 km.")
-        # Se foi acionado manualmente pelo botão "Run workflow", envia confirmação de teste
         if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
             enviar_telegram(f"✅ *Teste concluído ({hora_str})!* Conexão ativa. Nenhum ônibus 0162 num raio de 4 km agora.")
 
