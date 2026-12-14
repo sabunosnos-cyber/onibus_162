@@ -1,17 +1,11 @@
 import os
 import math
+import requests
 from datetime import datetime, timezone, timedelta
-from curl_cffi import requests
+from playwright.sync_api import sync_playwright
 
-# 1. Configurações da API do Ônibus (Linha 0162 - Norte/Pirabeiraba)
+# 1. Configurações do site do Ônibus (Linha 0162 - Norte/Pirabeiraba)
 PAGINA_LINHA_URL = "https://onibus.info/linhas/0162"
-API_ONIBUS_URL = "https://onibus.info/api/stoptrips/-0162"
-HEADERS_ONIBUS = {
-    "accept": "application/json, text/plain, */*",
-    "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-    "referer": "https://onibus.info/linhas/0162",
-    "origin": "https://onibus.info"
-}
 
 # 2. Configurações do Telegram (via GitHub Secrets)
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
@@ -40,18 +34,36 @@ def enviar_telegram(mensagem):
     resp = requests.post(url, json=payload, timeout=15)
     resp.raise_for_status()
 
+def obter_dados_via_navegador():
+    dados_capturados = []
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            locale="pt-BR"
+        )
+        page = context.new_page()
+
+        def interceptar_resposta(response):
+            if "stoptrips" in response.url and response.status == 200:
+                try:
+                    dados_capturados.append(response.json())
+                except Exception:
+                    pass
+
+        page.on("response", interceptar_resposta)
+        page.goto(PAGINA_LINHA_URL, wait_until="networkidle", timeout=45000)
+        page.wait_for_timeout(4000)
+        browser.close()
+
+    return dados_capturados[0] if dados_capturados else []
+
 def verificar_onibus():
     fuso_br = timezone(timedelta(hours=-3))
     agora_br = datetime.now(fuso_br)
 
-    # Cria uma sessão simulando o navegador Chrome para passar pelo anti-bot
-    sessao = requests.Session(impersonate="chrome")
-    sessao.get(PAGINA_LINHA_URL, timeout=15)
-
-    resp = sessao.get(API_ONIBUS_URL, headers=HEADERS_ONIBUS, timeout=15)
-    resp.raise_for_status()
-
-    dados = resp.json()
+    dados = obter_dados_via_navegador()
     veiculos = dados if isinstance(dados, list) else dados.get("vehicles", dados.get("trips", []))
 
     mensagens = []
@@ -78,7 +90,7 @@ def verificar_onibus():
         enviar_telegram(texto)
         print(f"[{hora_str}] Notificação enviada com sucesso.")
     else:
-        print(f"[{hora_str}] Nenhum ônibus num raio de 4 km.")
+        print(f"[{hora_str}] Nenhum ônibus num raio de 4 km (Total de veículos lidos: {len(veiculos)}).")
         if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
             enviar_telegram(f"✅ *Teste concluído ({hora_str})!* Conexão ativa. Nenhum ônibus 0162 num raio de 4 km agora.")
 
