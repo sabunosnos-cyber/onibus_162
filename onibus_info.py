@@ -10,14 +10,12 @@ NTFY_TOPICO = "onibus0162-vitor-jlle"
 # 2. Configuração das linhas e pontos de referência
 LINHAS = {
     "0162": {
-        "nome": "0162 - Norte / Pirabeiraba",
         "url": "https://onibus.info/linhas/0162",
-        "lat": -26.2758,
+        "lat": -26.2758,  # Rua Tenente Antônio João, 1498 - Bom Retiro
         "lon": -48.8512,
         "raio_km": 4.0
     },
     "4017": {
-        "nome": "4017 - Pirabeiraba / Bairro (Volta)",
         "url": "https://onibus.info/linhas/4017",
         "lat": -26.2248,  # Rua Conselheiro Pedreira, 1190 - Pirabeiraba
         "lon": -48.9001,
@@ -82,18 +80,14 @@ def verificar_onibus():
     fuso_br = timezone(timedelta(hours=-3))
     agora_br = datetime.now(fuso_br)
     hora_str = agora_br.strftime("%H:%M")
-    eh_teste_manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 
-    if eh_teste_manual:
-        linhas_alvo = ["0162", "4017"]
-    elif 6 <= agora_br.hour < 9:
+    if 6 <= agora_br.hour < 9:
         linhas_alvo = ["0162"]
-    elif agora_br.hour == 17 or (agora_br.hour == 18 and agora_br.minute <= 10):
-        # Inclui tolerância de até 10 min caso o cron das 18:00 atrase na fila do GitHub
+    elif agora_br.hour == 17 or (agora_br.hour == 18 and agora_br.minute <= 5):
         linhas_alvo = ["4017"]
     else:
-        print(f"[{hora_str}] Fora das janelas de monitoramento.")
-        return
+        # Teste manual fora do horário checa as duas linhas
+        linhas_alvo = ["0162", "4017"]
 
     dados_por_linha = obter_dados_linhas(linhas_alvo)
     mensagens = []
@@ -106,7 +100,6 @@ def verificar_onibus():
         for v in veiculos:
             lat = v.get("lat") or v.get("latitude") or (v.get("position", {}).get("lat"))
             lon = v.get("lng") or v.get("lon") or v.get("longitude") or (v.get("position", {}).get("lng"))
-
             if lat is None or lon is None:
                 continue
 
@@ -123,11 +116,6 @@ def verificar_onibus():
     if mensagens:
         enviar_notificacao(f"Onibus proximo ({hora_str})", "\n".join(mensagens))
         print(f"[{hora_str}] Notificação enviada com sucesso.")
-    elif eh_teste_manual:
-        enviar_notificacao(
-            f"Teste OK ({hora_str})",
-            f"Linhas verificadas: {', '.join(linhas_alvo)}. Nenhum veiculo no raio agora."
-        )
 
 if __name__ == "__main__":
     verificar_onibus()
